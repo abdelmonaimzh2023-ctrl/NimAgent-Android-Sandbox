@@ -1,10 +1,12 @@
 """
 NimAgent Telegram Bot
 A simple Telegram bot that replies to messages.
-Reads BOT_TOKEN from environment variable TELEGRAM_BOT_TOKEN.
+Reads BOT_TOKEN from environment variable TELEGRAM_BOT_TOKEN_1.
+Works in background threads without signal handlers.
 """
 
 import os
+import asyncio
 import logging
 from telegram import Update
 from telegram.ext import ApplicationBuilder, ContextTypes, CommandHandler, MessageHandler, filters
@@ -14,10 +16,10 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
+BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN_1") or os.environ.get("TELEGRAM_BOT_TOKEN")
 
 if not BOT_TOKEN:
-    raise RuntimeError("Please set TELEGRAM_BOT_TOKEN environment variable.")
+    raise RuntimeError("Please set TELEGRAM_BOT_TOKEN_1 environment variable.")
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -61,7 +63,7 @@ async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
     logger.error("Exception while handling an update:", exc_info=context.error)
 
 
-def main():
+async def run_bot():
     app = ApplicationBuilder().token(BOT_TOKEN).build()
 
     app.add_handler(CommandHandler("start", start))
@@ -70,9 +72,16 @@ def main():
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, echo))
     app.add_error_handler(error_handler)
 
-    logger.info("NimAgent bot is running...")
-    app.run_polling()
+    await app.initialize()
+    await app.start()
+    await app.updater.start_polling()
+
+    logger.info("NimAgent bot is running in background...")
+
+    # Keep the bot running forever
+    while True:
+        await asyncio.sleep(3600)
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(run_bot())
